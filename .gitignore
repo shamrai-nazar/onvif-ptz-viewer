@@ -2,6 +2,3 @@
 *.pkg.tar.zst
 pkg/
 src/
-config/ip.conf
-config/keybindings.conf
-config/mpv-input.conf

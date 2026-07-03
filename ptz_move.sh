@@ -12,6 +12,7 @@ PROFILE_TOKEN="PROFILE_000"
 STEP=0.15
 VELOCITY=0.7
 
+mkdir -p "$CONFIG_DIR"
 [ -f "$SETTINGS_FILE" ] && source "$SETTINGS_FILE"
 
 ip="$(cat "$CONFIG_FILE" 2>/dev/null)"

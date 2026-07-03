@@ -114,9 +114,6 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
             new_ip="$(autodiscover_camera)"
             if [ -n "$new_ip" ] && check_port "$new_ip"; then
                 ip_to_use="$new_ip"
-                if [ "$new_ip" != "$saved_ip" ]; then
-                    echo "$new_ip" >"$CONFIG_FILE"
-                fi
                 break
             fi
             attempt=$((attempt + 1))
@@ -127,6 +124,8 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
         notify_error "Не вдалося знайти камеру в мережі після $MAX_SCAN_ATTEMPTS спроб автопошуку."
         exit 1
     fi
+
+    echo "$ip_to_use" > "$CONFIG_FILE"
 
     generate_mpv_input_conf
 

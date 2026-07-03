@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Камера
+Comment=Перегляд RTSP-камери
+Type=Application
+Exec=camera-viewer
+Icon=camera-web
+Terminal=false
+Categories=AudioVideo;Video;

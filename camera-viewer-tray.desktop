@@ -1,0 +1,9 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Type=Application
+Name=Камера (трей)
+Comment=Іконка статусу камери в системному треї
+Exec=camera-viewer-tray
+Icon=camera-web
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

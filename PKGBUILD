@@ -6,6 +6,7 @@ arch=('any')
 url="https://example.com/onvif-ptz-viewer"
 license=('MIT')
 depends=('mpv' 'python' 'libnotify' 'xdg-user-dirs')
+optdepends=('python-pyqt6: іконка статусу камери в системному треї')
 makedepends=('git')
 provides=('onvif-ptz-viewer')
 conflicts=('onvif-ptz-viewer')
@@ -26,8 +27,12 @@ package() {
     install -Dm755 ptz_move.sh "$pkgdir/usr/lib/onvif-ptz-viewer/ptz_move.sh"
     install -Dm755 ptz_move.py "$pkgdir/usr/lib/onvif-ptz-viewer/ptz_move.py"
     install -Dm755 ws_discover_camera.py "$pkgdir/usr/lib/onvif-ptz-viewer/ws_discover_camera.py"
+    install -Dm755 check-status.sh "$pkgdir/usr/lib/onvif-ptz-viewer/check-status.sh"
     install -Dm644 config/bind_keys.lua "$pkgdir/usr/lib/onvif-ptz-viewer/bind_keys.lua"
 
+    install -Dm755 camera-viewer-tray.py "$pkgdir/usr/bin/camera-viewer-tray"
+
     install -Dm644 onvif-ptz-viewer.desktop "$pkgdir/usr/share/applications/onvif-ptz-viewer.desktop"
+    install -Dm644 camera-viewer-tray.desktop "$pkgdir/etc/xdg/autostart/camera-viewer-tray.desktop"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

@@ -6,4 +6,3 @@ Comment=Іконка статусу камери в системному тре�
 Exec=camera-viewer-tray
 Icon=camera-web
 X-GNOME-Autostart-enabled=true
-NoDisplay=true

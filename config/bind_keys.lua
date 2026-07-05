@@ -4,6 +4,27 @@ local utils = require("mp.utils")
 local CONFIG_DIR = mp.get_opt("bindkeys-config_dir") or ""
 local KEYBINDINGS_FILE = utils.join_path(CONFIG_DIR, "keybindings.conf")
 
+local STRINGS = {
+    uk = {
+        write_error = "Помилка запису %s: %s",
+        saved = "Прив'язки збережено у %s",
+        key_used = "Клавіша '%s' вже зайнята під %s. Натисни іншу.",
+        press_key = "Натисни клавішу для %s (Enter/Esc — лишити '%s')",
+    },
+    en = {
+        write_error = "Error writing %s: %s",
+        saved = "Bindings saved to %s",
+        key_used = "Key '%s' is already used for %s. Press another one.",
+        press_key = "Press a key for %s (Enter/Esc to keep '%s')",
+    },
+}
+local L = STRINGS[mp.get_opt("bindkeys-lang")] or STRINGS.uk
+
+local function show(text, duration)
+    mp.msg.info(text)
+    mp.osd_message(text, duration)
+end
+
 local DIRECTIONS = {"left", "right", "up", "down"}
 
 local DEFAULT_KEY_FOR = {
@@ -46,7 +67,7 @@ end
 local function write_bindings(key_for)
     local file, err = io.open(KEYBINDINGS_FILE, "w")
     if not file then
-        mp.osd_message("Помилка запису " .. KEYBINDINGS_FILE .. ": " .. tostring(err), 10)
+        show(string.format(L.write_error, KEYBINDINGS_FILE, tostring(err)), 10)
         return false
     end
 
@@ -81,7 +102,7 @@ end
 local function finish()
     unbind_candidates()
     if write_bindings(assigned) then
-        mp.osd_message("Прив'язки збережено у " .. KEYBINDINGS_FILE, 3)
+        show(string.format(L.saved, KEYBINDINGS_FILE), 3)
         mp.add_timeout(3, function() mp.command("quit") end)
     end
 end
@@ -101,7 +122,7 @@ local function handle_candidate(key)
     local dir = DIRECTIONS[step]
     local conflict_dir = key_already_used(key)
     if conflict_dir then
-        mp.osd_message("Клавіша '" .. key .. "' вже зайнята під " .. conflict_dir:upper() .. ". Натисни іншу.", 3)
+        show(string.format(L.key_used, key, conflict_dir:upper()), 3)
         return
     end
     assigned[dir] = key
@@ -116,9 +137,7 @@ end
 
 prompt_step = function()
     local dir = DIRECTIONS[step]
-    mp.osd_message(
-        "Натисни клавішу для " .. dir:upper() ..
-        " (Enter/Esc — лишити '" .. current[dir] .. "')", 30)
+    show(string.format(L.press_key, dir:upper(), current[dir]), 30)
 end
 
 for _, key in ipairs(CANDIDATE_KEYS) do

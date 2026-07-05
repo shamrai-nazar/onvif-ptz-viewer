@@ -3,3 +3,4 @@
 pkg/
 src/
 onvif-ptz-viewer-git/
+__pycache__/

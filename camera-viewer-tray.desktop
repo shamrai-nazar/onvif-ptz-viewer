@@ -2,7 +2,9 @@
 [Desktop Entry]
 Type=Application
 Name=Камера (трей)
+Name[en]=Camera (tray)
 Comment=Іконка статусу камери в системному треї
+Comment[en]=Camera status icon in the system tray
 Exec=camera-viewer-tray
 Icon=camera-web
 X-GNOME-Autostart-enabled=true

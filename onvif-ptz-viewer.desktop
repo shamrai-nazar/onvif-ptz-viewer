@@ -1,6 +1,8 @@
 [Desktop Entry]
 Name=Камера
+Name[en]=Camera
 Comment=Перегляд RTSP-камери
+Comment[en]=RTSP camera viewer
 Type=Application
 Exec=camera-viewer
 Icon=camera-web

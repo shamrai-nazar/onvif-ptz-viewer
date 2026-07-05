@@ -15,6 +15,26 @@ MAX_SCAN_ATTEMPTS=3
 SCAN_TIMEOUT=0.3
 CONNECT_TIMEOUT=2
 WS_DISCOVER_TIMEOUT=1.5
+LANG_UI="uk"
+
+declare -A MSG_UK=(
+    [notify_title]="Камера"
+    [mpv_title]="Камера"
+    [scan_failed]="Не вдалося знайти камеру в мережі після $MAX_SCAN_ATTEMPTS спроб автопошуку."
+)
+declare -A MSG_EN=(
+    [notify_title]="Camera"
+    [mpv_title]="Camera"
+    [scan_failed]="Could not find the camera on the network after $MAX_SCAN_ATTEMPTS discovery attempts."
+)
+declare -g -n MSG=MSG_UK
+
+resolve_messages() {
+    case "${LANG_UI:-uk}" in
+        en) declare -g -n MSG=MSG_EN ;;
+        *)  declare -g -n MSG=MSG_UK ;;
+    esac
+}
 
 generate_mpv_input_conf() {
     local -A key_for=( [left]="MBTN_BACK" [right]="MBTN_FORWARD" [up]="WHEEL_UP" [down]="WHEEL_DOWN" )
@@ -38,7 +58,7 @@ generate_mpv_input_conf() {
 
 notify_error() {
     local msg="$1"
-    notify-send -u critical "Камера" "$msg" 2>/dev/null
+    notify-send -u critical "${MSG[notify_title]}" "$msg" 2>/dev/null
     echo "$msg" >&2
 }
 
@@ -100,6 +120,7 @@ autodiscover_camera() {
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     mkdir -p "$CONFIG_DIR"
     [ -f "$SETTINGS_FILE" ] && source "$SETTINGS_FILE"
+    resolve_messages
     saved_ip=""
     [ -f "$CONFIG_FILE" ] && saved_ip="$(cat "$CONFIG_FILE")"
     [ -z "$saved_ip" ] && saved_ip="$DEFAULT_IP"
@@ -121,7 +142,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     fi
 
     if [ -z "$ip_to_use" ]; then
-        notify_error "Не вдалося знайти камеру в мережі після $MAX_SCAN_ATTEMPTS спроб автопошуку."
+        notify_error "${MSG[scan_failed]}"
         exit 1
     fi
 
@@ -132,5 +153,5 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     exec mpv --rtsp-transport=tcp --profile=low-latency \
         --no-fullscreen --autofit=90%x90% \
         --input-conf="$CONFIG_DIR/mpv-input.conf" \
-        --title="Камера" "rtsp://$ip_to_use:$RTSP_PORT/"
+        --title="${MSG[mpv_title]}" "rtsp://$ip_to_use:$RTSP_PORT/"
 fi

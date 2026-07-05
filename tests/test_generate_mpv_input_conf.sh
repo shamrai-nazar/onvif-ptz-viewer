@@ -135,11 +135,32 @@ WHEEL_DOWN run "/fake/ptz_move.sh" "down"'
     rm -rf "$tmpdir"
 }
 
+test_resolve_messages_uk_by_default() {
+    LANG_UI="uk"
+    resolve_messages
+    assert_eq "Камера" "${MSG[mpv_title]}" "LANG_UI=uk обирає українські рядки"
+}
+
+test_resolve_messages_en() {
+    LANG_UI="en"
+    resolve_messages
+    assert_eq "Camera" "${MSG[mpv_title]}" "LANG_UI=en обирає англійські рядки"
+}
+
+test_resolve_messages_unknown_falls_back_to_uk() {
+    LANG_UI="fr"
+    resolve_messages
+    assert_eq "Камера" "${MSG[mpv_title]}" "невідома LANG_UI повертається до української"
+}
+
 test_defaults_when_no_keybindings_file
 test_override_from_keybindings_file
 test_invalid_direction_falls_back_to_default
 test_no_trailing_newline_last_line_processed
 test_last_line_wins_on_duplicate_direction
+test_resolve_messages_uk_by_default
+test_resolve_messages_en
+test_resolve_messages_unknown_falls_back_to_uk
 
 if [ "$FAILURES" -gt 0 ]; then
     echo "$FAILURES тест(ів) провалено"

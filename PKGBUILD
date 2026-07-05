@@ -3,14 +3,14 @@ pkgver=r1.0000000
 pkgrel=1
 pkgdesc="Перегляд ONVIF/RTSP-камери з автопошуком і PTZ-керуванням через mpv"
 arch=('any')
-url="https://example.com/onvif-ptz-viewer"
+url="https://github.com/shamrai-nazar/onvif-ptz-viewer"
 license=('MIT')
 depends=('mpv' 'python' 'libnotify' 'xdg-user-dirs')
 optdepends=('python-pyqt6: іконка статусу камери в системному треї')
 makedepends=('git')
 provides=('onvif-ptz-viewer')
 conflicts=('onvif-ptz-viewer')
-source=("$pkgname::git+file:///home/m1ddler/Проекти/camera-viewer")
+source=("$pkgname::git+https://github.com/shamrai-nazar/onvif-ptz-viewer.git")
 sha256sums=('SKIP')
 
 pkgver() {

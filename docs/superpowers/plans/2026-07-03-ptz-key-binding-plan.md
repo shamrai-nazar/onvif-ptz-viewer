@@ -1,42 +1,42 @@
-# Перебіндинг PTZ-клавіш Implementation Plan
+# PTZ Key Rebinding Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Дати змогу перепризначати 4 PTZ-клавіші (left/right/up/down), натискаючи фізичну кнопку/клавішу, замість редагування bash-коду.
+**Goal:** Allow reassigning the 4 PTZ keys (left/right/up/down) by pressing a physical button/key, instead of editing bash code.
 
-**Architecture:** Новий конфіг `config/keybindings.conf` (формат `КЛАВІША=напрямок`) читає `camera-viewer.sh` при генерації `mpv-input.conf`; заповнює його новий Lua-скрипт `config/bind_keys.lua`, що виконується всередині mpv і послідовно ловить натискання для кожного з 4 напрямків; `bind_keys.sh` — тонка обгортка запуску.
+**Architecture:** A new config file `config/keybindings.conf` (format `KEY=direction`) is read by `camera-viewer.sh` when generating `mpv-input.conf`; it is populated by a new Lua script `config/bind_keys.lua`, which runs inside mpv and sequentially captures a keypress for each of the 4 directions; `bind_keys.sh` is a thin launcher wrapper.
 
 **Tech Stack:** bash, Lua (mpv scripting API), mpv 0.41+.
 
-**Спека:** `docs/superpowers/specs/2026-07-03-ptz-key-binding-design.md`
+**Spec:** `docs/superpowers/specs/2026-07-03-ptz-key-binding-design.md`
 
-**Примітка щодо git:** проєкт не є git-репозиторієм — кроки "commit" у цьому плані замінені на "зберегти зміни" без git-команд.
+**Note on git:** the project is not a git repository — "commit" steps in this plan have been replaced with "save changes" without git commands.
 
 ---
 
-## Файлова структура
+## File Structure
 
-| Файл | Дія | Відповідальність |
+| File | Action | Responsibility |
 |---|---|---|
-| `camera-viewer.sh` | Modify | Джерело-guard (щоб функції можна було тестувати без запуску камери) + читання `keybindings.conf` у `generate_mpv_input_conf()` |
-| `config/bind_keys.lua` | Create | Стейт-машина прив'язки клавіш (виконується в mpv) |
-| `bind_keys.sh` | Create | Тонка обгортка запуску `mpv --script=config/bind_keys.lua` |
-| `tests/test_generate_mpv_input_conf.sh` | Create | Автотести bash-логіки читання конфігурації (без фізичної камери) |
-| `README.md` | Modify | Документація нових файлів і як перебіндити клавіші |
+| `camera-viewer.sh` | Modify | Source-guard (so functions can be tested without launching the camera) + reading `keybindings.conf` in `generate_mpv_input_conf()` |
+| `config/bind_keys.lua` | Create | Key-binding state machine (runs inside mpv) |
+| `bind_keys.sh` | Create | Thin wrapper that launches `mpv --script=config/bind_keys.lua` |
+| `tests/test_generate_mpv_input_conf.sh` | Create | Automated tests for the bash config-reading logic (no physical camera required) |
+| `README.md` | Modify | Documentation of the new files and how to rebind keys |
 
 ---
 
-### Task 1: Source-guard і змінна KEYBINDINGS_FILE у camera-viewer.sh
+### Task 1: Source-guard and KEYBINDINGS_FILE variable in camera-viewer.sh
 
-Без цього кроку `generate_mpv_input_conf()` неможливо протестувати ізольовано — `source camera-viewer.sh` одразу запускає пошук камери й `exec mpv`.
+Without this step, `generate_mpv_input_conf()` cannot be tested in isolation — `source camera-viewer.sh` immediately triggers camera discovery and `exec mpv`.
 
 **Files:**
-- Modify: `camera-viewer.sh:8` (додати змінну), `camera-viewer.sh:89-123` (обгорнути guard'ом)
-- Test: `tests/test_generate_mpv_input_conf.sh` (новий)
+- Modify: `camera-viewer.sh:8` (add variable), `camera-viewer.sh:89-123` (wrap with guard)
+- Test: `tests/test_generate_mpv_input_conf.sh` (new)
 
-- [ ] **Step 1: Написати тест, що провалиться**
+- [ ] **Step 1: Write a failing test**
 
-Створити `tests/test_generate_mpv_input_conf.sh`:
+Create `tests/test_generate_mpv_input_conf.sh`:
 
 ```bash
 #!/usr/bin/env bash
@@ -71,22 +71,22 @@ fi
 echo "Усі тести пройдено"
 ```
 
-Зробити виконуваним: `chmod +x tests/test_generate_mpv_input_conf.sh`
+Make it executable: `chmod +x tests/test_generate_mpv_input_conf.sh`
 
-- [ ] **Step 2: Запустити тест, переконатись що провалюється**
+- [ ] **Step 2: Run the test, confirm it fails**
 
 Run: `bash tests/test_generate_mpv_input_conf.sh`
-Expected: FAIL (порожній вивід або зависання до таймауту — `source` без guard'а запускає пошук камери/`exec mpv`, тому `FUNCTIONS_LOADED` не встигає надрукуватись за 2 секунди)
+Expected: FAIL (empty output or hangs until the timeout — `source` without a guard triggers camera discovery/`exec mpv`, so `FUNCTIONS_LOADED` doesn't get printed within 2 seconds)
 
-- [ ] **Step 3: Додати guard і змінну**
+- [ ] **Step 3: Add the guard and variable**
 
-У `camera-viewer.sh` рядок 8 (`CONFIG_FILE="$SCRIPT_DIR/config/ip.conf"`) — додати одразу після:
+In `camera-viewer.sh` line 8 (`CONFIG_FILE="$SCRIPT_DIR/config/ip.conf"`) — add right after it:
 
 ```bash
 KEYBINDINGS_FILE="$SCRIPT_DIR/config/keybindings.conf"
 ```
 
-Замінити блок з рядка 89 (`saved_ip=""`) по рядок 123 (`--title="Камера" "rtsp://$ip_to_use:$RTSP_PORT/"`) на:
+Replace the block from line 89 (`saved_ip=""`) through line 123 (`--title="Камера" "rtsp://$ip_to_use:$RTSP_PORT/"`) with:
 
 ```bash
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
@@ -127,28 +127,28 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 fi
 ```
 
-(Вся поведінка при прямому запуску лишається ідентичною — цей крок лише додає умову виконання.)
+(All behavior for direct execution remains identical — this step only adds an execution condition.)
 
-- [ ] **Step 4: Запустити тест, переконатись що проходить**
+- [ ] **Step 4: Run the test, confirm it passes**
 
 Run: `bash tests/test_generate_mpv_input_conf.sh`
-Expected: `PASS: source не запускає основну логіку, функції доступні` і `Усі тести пройдено`
+Expected: `PASS: source не запускає основну логіку, функції доступні` and `Усі тести пройдено`
 
-- [ ] **Step 5: Зберегти зміни**
+- [ ] **Step 5: Save changes**
 
-Git-репозиторію немає — просто перевірити, що файли збережені на диску (нічого коммітити).
+There is no git repository — just verify the files are saved to disk (nothing to commit).
 
 ---
 
-### Task 2: `generate_mpv_input_conf()` читає `config/keybindings.conf`
+### Task 2: `generate_mpv_input_conf()` reads `config/keybindings.conf`
 
 **Files:**
-- Modify: `camera-viewer.sh:18-26` (тіло функції `generate_mpv_input_conf`)
-- Test: `tests/test_generate_mpv_input_conf.sh` (додати 3 тест-кейси)
+- Modify: `camera-viewer.sh:18-26` (body of the `generate_mpv_input_conf` function)
+- Test: `tests/test_generate_mpv_input_conf.sh` (add 3 test cases)
 
-- [ ] **Step 1: Написати тести, що проваляться**
+- [ ] **Step 1: Write failing tests**
 
-Замінити повний вміст `tests/test_generate_mpv_input_conf.sh` на:
+Replace the full contents of `tests/test_generate_mpv_input_conf.sh` with:
 
 ```bash
 #!/usr/bin/env bash
@@ -256,14 +256,14 @@ fi
 echo "Усі тести пройдено"
 ```
 
-- [ ] **Step 2: Запустити тести, переконатись що нові провалюються**
+- [ ] **Step 2: Run the tests, confirm the new ones fail**
 
 Run: `bash tests/test_generate_mpv_input_conf.sh`
-Expected: `PASS` для `test_source_does_not_run_main_logic` і `test_defaults_when_no_keybindings_file` (поточна реалізація й так завжди пише дефолти), але `FAIL` для `test_override_from_keybindings_file` і `test_invalid_direction_falls_back_to_default` (функція поки що ігнорує `KEYBINDINGS_FILE` взагалі)
+Expected: `PASS` for `test_source_does_not_run_main_logic` and `test_defaults_when_no_keybindings_file` (the current implementation always writes the defaults anyway), but `FAIL` for `test_override_from_keybindings_file` and `test_invalid_direction_falls_back_to_default` (the function currently ignores `KEYBINDINGS_FILE` entirely)
 
-- [ ] **Step 3: Переписати `generate_mpv_input_conf()`**
+- [ ] **Step 3: Rewrite `generate_mpv_input_conf()`**
 
-Замінити тіло функції (`camera-viewer.sh:18-26`) на:
+Replace the function body (`camera-viewer.sh:18-26`) with:
 
 ```bash
 generate_mpv_input_conf() {
@@ -288,27 +288,27 @@ generate_mpv_input_conf() {
 }
 ```
 
-- [ ] **Step 4: Запустити тести, переконатись що всі проходять**
+- [ ] **Step 4: Run the tests, confirm all pass**
 
 Run: `bash tests/test_generate_mpv_input_conf.sh`
-Expected: усі 4 `PASS`, `Усі тести пройдено`
+Expected: all 4 `PASS`, `Усі тести пройдено`
 
-- [ ] **Step 5: Зберегти зміни**
+- [ ] **Step 5: Save changes**
 
-Git-репозиторію немає — коміт не потрібен.
+There is no git repository — no commit needed.
 
 ---
 
-### Task 3: `config/bind_keys.lua` — стейт-машина прив'язки
+### Task 3: `config/bind_keys.lua` — key-binding state machine
 
-Автотестів для логіки, що вимагає реального mpv-рантайму й фізичних натискань, немає (задокументовано в спеці). Автоматично перевіряється лише синтаксис через `luac`.
+There are no automated tests for the logic that requires a real mpv runtime and physical keypresses (documented in the spec). Only syntax is automatically verified, via `luac`.
 
 **Files:**
 - Create: `config/bind_keys.lua`
 
-- [ ] **Step 1: Написати скрипт**
+- [ ] **Step 1: Write the script**
 
-Створити `config/bind_keys.lua`:
+Create `config/bind_keys.lua`:
 
 ```lua
 -- bind_keys.lua: інтерактивна прив'язка PTZ-клавіш через натискання.
@@ -445,25 +445,25 @@ mp.add_forced_key_binding("ESC", "bind_keys_skip_esc", handle_skip)
 prompt_step()
 ```
 
-- [ ] **Step 2: Перевірити синтаксис**
+- [ ] **Step 2: Check syntax**
 
 Run: `luac -p config/bind_keys.lua`
-Expected: без виводу (0 = валідний синтаксис)
+Expected: no output (0 = valid syntax)
 
-- [ ] **Step 3: Зберегти зміни**
+- [ ] **Step 3: Save changes**
 
-Git-репозиторію немає — коміт не потрібен.
+There is no git repository — no commit needed.
 
 ---
 
-### Task 4: `bind_keys.sh` — обгортка запуску
+### Task 4: `bind_keys.sh` — launcher wrapper
 
 **Files:**
 - Create: `bind_keys.sh`
 
-- [ ] **Step 1: Написати скрипт**
+- [ ] **Step 1: Write the script**
 
-Створити `bind_keys.sh`:
+Create `bind_keys.sh`:
 
 ```bash
 #!/usr/bin/env bash
@@ -487,29 +487,29 @@ exec mpv --idle --force-window --title="Прив'язка клавіш PTZ" \
     --script="$LUA_SCRIPT"
 ```
 
-Зробити виконуваним: `chmod +x bind_keys.sh`
+Make it executable: `chmod +x bind_keys.sh`
 
-- [ ] **Step 2: Перевірити синтаксис і обробку помилок**
+- [ ] **Step 2: Check syntax and error handling**
 
-Run: `bash -n bind_keys.sh` — Expected: без виводу (валідний синтаксис)
+Run: `bash -n bind_keys.sh` — Expected: no output (valid syntax)
 
 Run: `LUA_SCRIPT_BACKUP=$(mktemp); mv config/bind_keys.lua "$LUA_SCRIPT_BACKUP"; ./bind_keys.sh; echo "exit=$?"; mv "$LUA_SCRIPT_BACKUP" config/bind_keys.lua`
-Expected: `Помилка: не знайдено .../config/bind_keys.lua` в stderr, `exit=1`
+Expected: `Помилка: не знайдено .../config/bind_keys.lua` on stderr, `exit=1`
 
-- [ ] **Step 3: Зберегти зміни**
+- [ ] **Step 3: Save changes**
 
-Git-репозиторію немає — коміт не потрібен.
+There is no git repository — no commit needed.
 
 ---
 
-### Task 5: Оновити README.md
+### Task 5: Update README.md
 
 **Files:**
 - Modify: `README.md`
 
-- [ ] **Step 1: Додати рядки у таблицю "Файли"**
+- [ ] **Step 1: Add rows to the "Files" table**
 
-Додати після рядка `| config/mpv-input.conf | ... |`:
+Add after the `| config/mpv-input.conf | ... |` row:
 
 ```markdown
 | `bind_keys.sh` | інтерактивна прив'язка PTZ-клавіш (натисни кнопку, яку хочеш призначити) |
@@ -517,9 +517,9 @@ Git-репозиторію немає — коміт не потрібен.
 | `config/keybindings.conf` | прив'язки клавіш PTZ (генерується `bind_keys.sh`; якщо відсутній — використовуються дефолти) |
 ```
 
-- [ ] **Step 2: Додати підрозділ про перебіндинг**
+- [ ] **Step 2: Add a subsection about rebinding**
 
-Додати новий розділ перед `## Відомі обмеження`:
+Add a new section before `## Відомі обмеження`:
 
 ```markdown
 ## Зміна прив'язок PTZ-клавіш
@@ -538,35 +538,35 @@ Git-репозиторію немає — коміт не потрібен.
 `config/keybindings.conf` і застосовується з наступного запуску `camera-viewer.sh`.
 ```
 
-- [ ] **Step 3: Зберегти зміни**
+- [ ] **Step 3: Save changes**
 
-Git-репозиторію немає — коміт не потрібен.
+There is no git repository — no commit needed.
 
 ---
 
-### Task 6: Ручна наскрізна перевірка
+### Task 6: Manual end-to-end verification
 
-Апаратно залежний крок — вимагає фізичного втручання користувача (натискань клавіш) і не автоматизується.
+Hardware-dependent step — requires physical user interaction (keypresses) and cannot be automated.
 
-**Files:** немає (лише перевірка)
+**Files:** none (verification only)
 
-- [ ] **Step 1: Перевірити повний цикл прив'язки**
+- [ ] **Step 1: Verify the full binding cycle**
 
-Виконати `./bind_keys.sh`, пройти всі 4 напрямки, включно з:
-- одним випадком "лишити як є" (натиснути Enter на якомусь напрямку);
-- одним навмисним конфліктом (спробувати призначити ту саму клавішу двічі — переконатись, що з'являється попередження і другий напрямок не приймає її, поки не натиснути іншу).
+Run `./bind_keys.sh`, go through all 4 directions, including:
+- one "leave as is" case (press Enter on some direction);
+- one deliberate conflict (try to assign the same key twice — confirm a warning appears and the second direction does not accept it until a different key is pressed).
 
-- [ ] **Step 2: Перевірити вміст keybindings.conf**
+- [ ] **Step 2: Verify the contents of keybindings.conf**
 
 Run: `cat config/keybindings.conf`
-Expected: 4 рядки формату `КЛАВІША=напрямок`, що відповідають тому, що було натиснуто на Step 1
+Expected: 4 lines in the format `KEY=direction`, matching what was pressed in Step 1
 
-- [ ] **Step 3: Перевірити застосування в camera-viewer.sh**
+- [ ] **Step 3: Verify application in camera-viewer.sh**
 
-Запустити `./camera-viewer.sh` (потребує доступної камери в мережі), перевірити:
+Run `./camera-viewer.sh` (requires a camera available on the network), verify:
 Run: `cat config/mpv-input.conf`
-Expected: рядки відповідають новим прив'язкам з `config/keybindings.conf`
+Expected: lines match the new bindings from `config/keybindings.conf`
 
-- [ ] **Step 4: Перевірити реальний рух камери**
+- [ ] **Step 4: Verify actual camera movement**
 
-У відкритому перегляді камери натиснути кожну з нових клавіш/кнопок і переконатись, що камера рухається у відповідному напрямку (PTZ через `ptz_move.sh`/`ptz_move.py`).
+With the camera view open, press each of the new keys/buttons and confirm the camera moves in the corresponding direction (PTZ via `ptz_move.sh`/`ptz_move.py`).

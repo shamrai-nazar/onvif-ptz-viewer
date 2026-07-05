@@ -1,136 +1,141 @@
-# AUR-пакет для camera-viewer
+# AUR package for camera-viewer
 
-Дата: 2026-07-04
+Date: 2026-07-04
 
-## Проблема
+## Problem
 
-Проєкт зараз розповсюджується як "портативна тека" (`install.sh` встановлює
-залежності і кладе `.desktop`-ярлик на робочий стіл, всі шляхи обчислюються
-відносно розташування самих скриптів). Це не інтегрується з системою пакетів
-Arch Linux: немає запису в меню програм на кшталт інших встановлених програм
-(наприклад, OpenRGB), оновлення/видалення не керується `pacman`, а зміна
-параметрів під іншу камеру вимагає редагування констант прямо в тексті
-скриптів.
+The project is currently distributed as a "portable folder" (`install.sh`
+installs dependencies and places a `.desktop` shortcut on the desktop, all
+paths are computed relative to the location of the scripts themselves). This
+doesn't integrate with the Arch Linux package system: there's no entry in the
+application menu like other installed programs (for example, OpenRGB),
+updating/removal isn't managed by `pacman`, and changing parameters for a
+different camera requires editing constants directly in the script text.
 
-Мета — підготувати проєкт до розповсюдження як звичайний Arch-пакет (AUR),
-який встановлюється через `pacman`/`makepkg`, з'являється в меню програм і
-дозволяє закріпити себе на панелі завдань так само, як будь-яка інша
-встановлена програма.
+The goal is to prepare the project for distribution as a regular Arch package
+(AUR), installed via `pacman`/`makepkg`, appearing in the application menu,
+and allowing itself to be pinned to the taskbar just like any other installed
+program.
 
-## Обсяг цього циклу
+## Scope of this cycle
 
-**Робимо зараз:**
-- Рефакторинг проєкту під FHS-структуру (фіксовані системні шляхи замість
-  `SCRIPT_DIR`-відносних).
-- Винесення захардкоджених параметрів камери (`RTSP_PORT`, `DEFAULT_IP`,
-  `ONVIF_PORT`, `PROFILE_TOKEN`, `VELOCITY`, `STEP`) у користувацький
-  конфіг-файл.
-- Написання `PKGBUILD` (VCS-пакет, джерело — локальний git-репозиторій).
-- Ініціалізація локального git-репозиторію прямо в поточній теці проєкту
-  (`/home/m1ddler/Проекти/camera-viewer`), з першим комітом усіх файлів.
-- Видалення `install.sh`/`Install.desktop` (повністю замінюються пакетом).
-- Локальна перевірка збірки (`makepkg`, `namcap`, перегляд розкладки файлів
-  пакету) і встановлення через `pacman -U` на цій машині.
+**Doing now:**
+- Refactor the project to an FHS layout (fixed system paths instead of
+  `SCRIPT_DIR`-relative ones).
+- Extract hardcoded camera parameters (`RTSP_PORT`, `DEFAULT_IP`,
+  `ONVIF_PORT`, `PROFILE_TOKEN`, `VELOCITY`, `STEP`) into a user config
+  file.
+- Write a `PKGBUILD` (VCS package, source — local git repository).
+- Initialize a local git repository directly in the current project
+  directory (`/home/m1ddler/Проекти/camera-viewer`), with a first commit of
+  all files.
+- Remove `install.sh`/`Install.desktop` (fully replaced by the package).
+- Local build verification (`makepkg`, `namcap`, review of the package's
+  file layout) and installation via `pacman -U` on this machine.
 
-**Явно поза обсягом цього циклу** (окремий, свідомий крок пізніше, коли
-користувач буде готовий):
-- Створення публічного git-хостингу (GitHub чи інший) і push коду туди.
-- Реєстрація на aur.archlinux.org і подача заявки на сам AUR-пакет.
-- Заміна `source=()` у PKGBUILD з локального шляху на публічний URL.
+**Explicitly out of scope for this cycle** (a separate, deliberate step
+later, once the user is ready):
+- Creating a public git host (GitHub or other) and pushing the code there.
+- Registering on aur.archlinux.org and submitting the AUR package itself.
+- Replacing `source=()` in the PKGBUILD from a local path to a public URL.
 
-Ці кроки — видимі іншим людям дії (публікація коду, створення публічного
-акаунта/пакету), тому виконуються користувachem окремо й свідомо, не в межах
-цього автоматизованого цикл.
+These steps are actions visible to other people (publishing code, creating a
+public account/package), so they are performed by the user separately and
+deliberately, not as part of this automated cycle.
 
-## Назва та ідентифікація пакету
+## Package name and identification
 
-- **Назва пакету:** `onvif-ptz-viewer-git` (суфікс `-git` — конвенція AUR для
-  VCS-пакетів, що завжди збираються зі свіжого `HEAD`).
-- Перевірено через AUR-пошук: пакета з такою назвою (і з назвою
-  `camera-viewer`) не існує; є тематично близький `onvifviewer`, конфлікту
-  назв немає.
-- `provides=('onvif-ptz-viewer')`, `conflicts=('onvif-ptz-viewer')` — щоб у
-  майбутньому можна було випустити не-`-git` версію під коротшою назвою без
-  конфлікту.
-- **Ліцензія:** MIT. Файл `LICENSE` (текст стандартної MIT-ліцензії, рік
-  2026, автор — власник репозиторію) додається в корінь проєкту.
+- **Package name:** `onvif-ptz-viewer-git` (the `-git` suffix is the AUR
+  convention for VCS packages that always build from a fresh `HEAD`).
+- Verified via AUR search: no package with this name (or with the name
+  `camera-viewer`) exists; there is a thematically similar `onvifviewer`, but
+  no name conflict.
+- `provides=('onvif-ptz-viewer')`, `conflicts=('onvif-ptz-viewer')` — so
+  that a non-`-git` version can be released in the future under the shorter
+  name without a conflict.
+- **License:** MIT. A `LICENSE` file (standard MIT license text, year 2026,
+  author — repository owner) is added to the project root.
 
-## Архітектура: розкладка файлів (FHS)
+## Architecture: file layout (FHS)
 
-### Пакується (встановлюється `pacman`-ом, доступне лише для читання):
+### Packaged (installed by `pacman`, read-only):
 
-| Шлях | Походить від | Призначення |
+| Path | Derived from | Purpose |
 |---|---|---|
-| `/usr/bin/camera-viewer` | `camera-viewer.sh` | головний виконуваний файл, без розширення `.sh` (конвенція Arch) |
-| `/usr/bin/camera-viewer-bind-keys` | `bind_keys.sh` | інтерактивна прив'язка клавіш; довша назва, щоб уникнути конфлікту з іншими пакетами через занадто загальне ім'я `bind-keys` |
-| `/usr/lib/onvif-ptz-viewer/ptz_move.sh` | `ptz_move.sh` | внутрішній помічник, викликається з `mpv-input.conf`, користувач не запускає напряму |
-| `/usr/lib/onvif-ptz-viewer/ptz_move.py` | `ptz_move.py` | внутрішній помічник |
-| `/usr/lib/onvif-ptz-viewer/ws_discover_camera.py` | `ws_discover_camera.py` | внутрішній помічник |
-| `/usr/lib/onvif-ptz-viewer/bind_keys.lua` | `config/bind_keys.lua` | внутрішній помічник для mpv |
-| `/usr/share/applications/onvif-ptz-viewer.desktop` | новий файл (замінює генерацію в `install.sh`) | запис у меню програм; звідти користувач закріплює програму на панелі завдань |
-| `/usr/share/licenses/onvif-ptz-viewer-git/LICENSE` | новий файл | текст ліцензії MIT |
+| `/usr/bin/camera-viewer` | `camera-viewer.sh` | main executable, without the `.sh` extension (Arch convention) |
+| `/usr/bin/camera-viewer-bind-keys` | `bind_keys.sh` | interactive key binding; a longer name to avoid conflicts with other packages due to the overly generic name `bind-keys` |
+| `/usr/lib/onvif-ptz-viewer/ptz_move.sh` | `ptz_move.sh` | internal helper, invoked from `mpv-input.conf`, not run directly by the user |
+| `/usr/lib/onvif-ptz-viewer/ptz_move.py` | `ptz_move.py` | internal helper |
+| `/usr/lib/onvif-ptz-viewer/ws_discover_camera.py` | `ws_discover_camera.py` | internal helper |
+| `/usr/lib/onvif-ptz-viewer/bind_keys.lua` | `config/bind_keys.lua` | internal helper for mpv |
+| `/usr/share/applications/onvif-ptz-viewer.desktop` | new file (replaces the generation in `install.sh`) | application menu entry; from there the user pins the program to the taskbar |
+| `/usr/share/licenses/onvif-ptz-viewer-git/LICENSE` | new file | MIT license text |
 
-### Не пакується (створюється користувацькими даними під час роботи, `pacman` це не чіпає):
+### Not packaged (created by user data at runtime, `pacman` doesn't touch it):
 
-| Шлях | Походить від | Призначення |
+| Path | Derived from | Purpose |
 |---|---|---|
-| `~/.config/onvif-ptz-viewer/config` | нові захардкоджені константи | `RTSP_PORT`, `DEFAULT_IP`, `ONVIF_PORT`, `PROFILE_TOKEN`, `VELOCITY`, `STEP` |
-| `~/.config/onvif-ptz-viewer/ip.conf` | `config/ip.conf` | збережена IP камери |
-| `~/.config/onvif-ptz-viewer/keybindings.conf` | `config/keybindings.conf` | прив'язки PTZ-клавіш |
-| `~/.config/onvif-ptz-viewer/mpv-input.conf` | `config/mpv-input.conf` | генерується при кожному запуску `camera-viewer` |
+| `~/.config/onvif-ptz-viewer/config` | new hardcoded constants | `RTSP_PORT`, `DEFAULT_IP`, `ONVIF_PORT`, `PROFILE_TOKEN`, `VELOCITY`, `STEP` |
+| `~/.config/onvif-ptz-viewer/ip.conf` | `config/ip.conf` | saved camera IP |
+| `~/.config/onvif-ptz-viewer/keybindings.conf` | `config/keybindings.conf` | PTZ key bindings |
+| `~/.config/onvif-ptz-viewer/mpv-input.conf` | `config/mpv-input.conf` | generated on every launch of `camera-viewer` |
 
-### Видаляється повністю:
+### Removed entirely:
 
 - `install.sh`
 - `Install.desktop`
-- Портативний режим ("скопіювати теку куди завгодно") — README більше не
-  описує цей спосіб встановлення, єдиний офіційний шлях — через пакет.
+- Portable mode ("copy the folder anywhere") — the README no longer
+  describes this installation method; the only official path is via the
+  package.
 
-## Потік даних (конфігурація)
+## Data flow (configuration)
 
-Усі компоненти обчислюють `CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/onvif-ptz-viewer"`
-незалежно (стандартний XDG Base Directory підхід), окрім Lua-скрипта, який
-отримує цей шлях явно від bash-обгортки (щоб не дублювати XDG-логіку двома
-мовами):
+All components compute `CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/onvif-ptz-viewer"`
+independently (standard XDG Base Directory approach), except for the Lua
+script, which receives this path explicitly from the bash wrapper (to avoid
+duplicating the XDG logic in two languages):
 
-1. **`camera-viewer`**: обчислює `CONFIG_DIR`, робить `mkdir -p`, встановлює
-   дефолти (`RTSP_PORT=554`, `DEFAULT_IP=192.168.10.3`), джерелить
-   `$CONFIG_DIR/config` якщо є (перекриває дефолти). Шлях до `ptz_move.sh` —
-   захардкоджена константа `PTZ_SCRIPT="/usr/lib/onvif-ptz-viewer/ptz_move.sh"`
-   (більше не `$SCRIPT_DIR`-відносний). `generate_mpv_input_conf()` читає
-   `$CONFIG_DIR/keybindings.conf`, пише `$CONFIG_DIR/mpv-input.conf`, як і
-   раніше, лише з новим коренем шляху.
+1. **`camera-viewer`**: computes `CONFIG_DIR`, runs `mkdir -p`, sets
+   defaults (`RTSP_PORT=554`, `DEFAULT_IP=192.168.10.3`), sources
+   `$CONFIG_DIR/config` if present (overriding the defaults). The path to
+   `ptz_move.sh` is a hardcoded constant
+   `PTZ_SCRIPT="/usr/lib/onvif-ptz-viewer/ptz_move.sh"` (no longer
+   `$SCRIPT_DIR`-relative). `generate_mpv_input_conf()` reads
+   `$CONFIG_DIR/keybindings.conf`, writes `$CONFIG_DIR/mpv-input.conf`, same
+   as before, just with the new path root.
 
-2. **`camera-viewer-bind-keys`**: обчислює той самий `CONFIG_DIR`, викликає
+2. **`camera-viewer-bind-keys`**: computes the same `CONFIG_DIR`, invokes
    `mpv --idle --force-window --script-opts=bindkeys-config_dir="$CONFIG_DIR"
    --script=/usr/lib/onvif-ptz-viewer/bind_keys.lua`.
 
-3. **`bind_keys.lua`**: замість самостійного обчислення шляху до своєї
-   директорії (як зараз) читає переданий шлях через
-   `mp.get_opt("bindkeys-config_dir")`, використовує його як
-   `KEYBINDINGS_FILE`. Решта логіки (стейт-машина, перелік клавіш-кандидатів,
-   обробка конфліктів, skip через Enter/Esc) — без змін.
+3. **`bind_keys.lua`**: instead of computing the path to its own directory
+   itself (as it does now), reads the passed-in path via
+   `mp.get_opt("bindkeys-config_dir")`, using it as `KEYBINDINGS_FILE`. The
+   rest of the logic (state machine, list of candidate keys, conflict
+   handling, skip via Enter/Esc) is unchanged.
 
-4. **`ptz_move.sh`**: обчислює `CONFIG_DIR`, встановлює дефолти
+4. **`ptz_move.sh`**: computes `CONFIG_DIR`, sets defaults
    (`ONVIF_PORT=8899`, `PROFILE_TOKEN=PROFILE_000`, `STEP=0.15`,
-   `VELOCITY=0.7`), джерелить `$CONFIG_DIR/config` якщо є, читає
-   `$CONFIG_DIR/ip.conf`, викликає:
+   `VELOCITY=0.7`), sources `$CONFIG_DIR/config` if present, reads
+   `$CONFIG_DIR/ip.conf`, invokes:
    ```
    python3 /usr/lib/onvif-ptz-viewer/ptz_move.py "$ip" "$ONVIF_PORT" \
        "$PROFILE_TOKEN" "$1" "$STEP" "$VELOCITY"
    ```
-   (додано новий 6-й аргумент `VELOCITY`, якого раніше не було).
+   (a new 6th argument, `VELOCITY`, has been added, which wasn't there
+   before).
 
-5. **`ptz_move.py`**: константа `VELOCITY = 0.7` видаляється; замість неї —
-   6-й позиційний аргумент командного рядка, опційний, з дефолтом `0.7` якщо
-   не переданий (для зворотної сумісності при ручному виклику скрипта без
-   6-го аргументу — не ламає `usage`).
+5. **`ptz_move.py`**: the `VELOCITY = 0.7` constant is removed; in its
+   place is a 6th positional command-line argument, optional, defaulting to
+   `0.7` if not passed (for backward compatibility when the script is
+   invoked manually without the 6th argument — doesn't break `usage`).
 
-## Формат `~/.config/onvif-ptz-viewer/config`
+## Format of `~/.config/onvif-ptz-viewer/config`
 
-Плаский bash-sourceable файл (той самий стиль, що вже є в `keybindings.conf`,
-але тут — прямий `source`, не парсинг по рядках, оскільки значення тут довільні
-рядки/числа, а не обмежений набір напрямків):
+A flat, bash-sourceable file (the same style already used in
+`keybindings.conf`, but here it's a direct `source`, not line-by-line
+parsing, since the values here are arbitrary strings/numbers, not a
+constrained set of directions):
 
 ```bash
 RTSP_PORT=554
@@ -141,11 +146,11 @@ VELOCITY=0.7
 STEP=0.15
 ```
 
-`camera-viewer` та `ptz_move.sh` роблять `[ -f "$CONFIG_DIR/config" ] && source
-"$CONFIG_DIR/config"` **після** встановлення дефолтів — файл може містити лише
-частину параметрів, решта лишається дефолтною. Файл не пишеться жодним
-скриптом автоматично — користувач редагує (чи створює) його вручну під свою
-камеру, за прикладом у README.
+`camera-viewer` and `ptz_move.sh` do `[ -f "$CONFIG_DIR/config" ] && source
+"$CONFIG_DIR/config"` **after** setting the defaults — the file may contain
+only some of the parameters, the rest remain at their defaults. The file is
+never written automatically by any script — the user edits (or creates) it
+manually for their camera, following the example in the README.
 
 ## PKGBUILD
 
@@ -185,11 +190,11 @@ package() {
 }
 ```
 
-`url` у прикладі вище — плейсхолдер, який треба замінити реальним посиланням
-щойно репозиторій опублікується (поза обсягом цього циклу); до того часу поле
-не впливає на локальну збірку.
+The `url` in the example above is a placeholder that needs to be replaced
+with the real link as soon as the repository is published (out of scope for
+this cycle); until then, the field has no effect on the local build.
 
-## `.desktop`-файл (новий файл `onvif-ptz-viewer.desktop`)
+## `.desktop` file (new file `onvif-ptz-viewer.desktop`)
 
 ```ini
 [Desktop Entry]
@@ -202,50 +207,53 @@ Terminal=false
 Categories=AudioVideo;Video;
 ```
 
-`Exec=camera-viewer` спрацює одразу після встановлення пакету, бо `/usr/bin`
-завжди є в `PATH` — на відміну від поточного `install.sh`, який писав
-абсолютний шлях до конкретної копії теки.
+`Exec=camera-viewer` will work immediately after the package is installed,
+because `/usr/bin` is always in `PATH` — unlike the current `install.sh`,
+which wrote the absolute path to a specific copy of the folder.
 
-## Обробка помилок
+## Error handling
 
-| Ситуація | Поведінка |
+| Situation | Behavior |
 |---|---|
-| `~/.config/onvif-ptz-viewer/config` відсутній | Повна робота на дефолтах (як і зараз для `keybindings.conf`) |
-| Бита лінія в `config` (синтаксично невалідний bash) | `source` поверне помилку в stderr для цієї лінії, але не перерве виконання скрипта (`set -u` не ловить синтаксичні помилки bash — це прийнятний ризик для файлу, який редагує сам користувач вручну, на відміну від машинно-генерованого `keybindings.conf`) |
-| `~/.config/onvif-ptz-viewer/` не існує при першому запуску | `mkdir -p` створює її автоматично, як і зараз |
-| Пакет видалено (`pacman -R`) | Файли користувача в `~/.config/onvif-ptz-viewer/` **не видаляються** (стандартна поведінка pacman для XDG-конфігів поза `/etc`) |
+| `~/.config/onvif-ptz-viewer/config` is missing | Fully functional on defaults (same as currently for `keybindings.conf`) |
+| A broken line in `config` (syntactically invalid bash) | `source` will return an error on stderr for that line, but won't abort script execution (`set -u` doesn't catch bash syntax errors — this is an acceptable risk for a file that the user edits by hand, unlike the machine-generated `keybindings.conf`) |
+| `~/.config/onvif-ptz-viewer/` doesn't exist on first run | `mkdir -p` creates it automatically, same as now |
+| Package removed (`pacman -R`) | User files in `~/.config/onvif-ptz-viewer/` are **not removed** (standard pacman behavior for XDG configs outside `/etc`) |
 
-## Тестування
+## Testing
 
-- **Існуючі bash-тести** (`tests/test_generate_mpv_input_conf.sh`) адаптуються:
-  замість підміни `SCRIPT_DIR` тести підміняють `CONFIG_DIR` і нову
-  захардкоджену константу `PTZ_SCRIPT` (виносимо її в змінну на початку файлу
-  саме для цього, а не буквальний рядок всередині функції — щоб тести могли її
-  перевизначити так само, як зараз `KEYBINDINGS_FILE`).
-- **Синтаксична перевірка PKGBUILD:** `namcap PKGBUILD` (стандартний
-  Arch-лінтер, ловить типові помилки: відсутні залежності, невірні права
-  доступу, неправильні шляхи).
-- **Реальна збірка:** `makepkg -si` в чистій теці збірки; перевірка розкладки
-  файлів через `makepkg --packagelist` і вміст пакету через `pacman -Qlp
-  onvif-ptz-viewer-git-*.pkg.tar.zst` — звірити зі списком шляхів вище.
-- **Namcap на встановленому пакеті:** `namcap onvif-ptz-viewer-git-*.pkg.tar.zst`
-  — ловить проблеми з правами файлів, залежностями, які `namcap PKGBUILD` міг
-  пропустити.
-- **Ручна E2E-перевірка (неминуча, як і Task 6 з попередньої фічі):**
-  встановити пакет (`pacman -U`), перевірити появу "Камера" в меню програм,
-  запустити, переконатись у роботі з реальною камерою, перевірити
-  `camera-viewer-bind-keys`.
+- **Existing bash tests** (`tests/test_generate_mpv_input_conf.sh`) are
+  adapted: instead of substituting `SCRIPT_DIR`, the tests substitute
+  `CONFIG_DIR` and the new hardcoded constant `PTZ_SCRIPT` (we extract it
+  into a variable at the top of the file specifically for this, rather than
+  a literal string inside the function — so the tests can override it the
+  same way `KEYBINDINGS_FILE` is overridden now).
+- **PKGBUILD syntax check:** `namcap PKGBUILD` (the standard Arch linter,
+  catches typical mistakes: missing dependencies, incorrect permissions,
+  wrong paths).
+- **Real build:** `makepkg -si` in a clean build directory; verify the file
+  layout via `makepkg --packagelist` and the package contents via `pacman
+  -Qlp onvif-ptz-viewer-git-*.pkg.tar.zst` — cross-check against the list of
+  paths above.
+- **Namcap on the installed package:** `namcap
+  onvif-ptz-viewer-git-*.pkg.tar.zst` — catches issues with file
+  permissions and dependencies that `namcap PKGBUILD` might have missed.
+- **Manual E2E check (unavoidable, as with Task 6 from the previous
+  feature):** install the package (`pacman -U`), verify that "Камера"
+  appears in the application menu, launch it, confirm it works with a real
+  camera, check `camera-viewer-bind-keys`.
 
-## Ризики й компроміси
+## Risks and trade-offs
 
-- **Публікація на AUR — окремий крок, не частина цього циклу.** PKGBUILD із
-  локальним `source=()` повністю робочий для `makepkg -si` вже зараз; заміна
-  на публічний URL — це одна зміна рядка, коли користувач буде готовий.
-- **`pkgver()` без тегів** генерує версії типу `r15.a1b2c3d` замість
-  людяночитабельних `1.2.0` — стандартний, прийнятний компроміс для `-git`
-  пакетів без формальних релізів; не проблема, бо не змінюємо цю практику
-  пізніше без потреби.
-- **Розширення `ptz_move.py`'s CLI (новий аргумент)** — мінімальна, необхідна
-  зміна для переносу `VELOCITY` з константи в конфіг; дефолтне значення
-  зберігає зворотну сумісність при ручному виклику з меншою кількістю
-  аргументів.
+- **Publishing to AUR is a separate step, not part of this cycle.** The
+  PKGBUILD with a local `source=()` is fully functional for `makepkg -si`
+  already; switching to a public URL is a one-line change, once the user is
+  ready.
+- **`pkgver()` without tags** generates versions like `r15.a1b2c3d` instead
+  of human-readable `1.2.0` — a standard, acceptable trade-off for `-git`
+  packages without formal releases; not a problem, since we're not changing
+  this practice later unless needed.
+- **Extending `ptz_move.py`'s CLI (new argument)** — a minimal, necessary
+  change to move `VELOCITY` from a constant into the config; the default
+  value preserves backward compatibility when invoked manually with fewer
+  arguments.

@@ -1,52 +1,52 @@
-# AUR-пакет для camera-viewer Implementation Plan
+# AUR Package for camera-viewer Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Перетворити проєкт з "портативної теки" на звичайний Arch-пакет (`onvif-ptz-viewer-git`), готовий до збірки через `makepkg` і встановлення через `pacman`, з появою в меню програм.
+**Goal:** Turn the project from a "portable folder" into a proper Arch package (`onvif-ptz-viewer-git`), ready to be built via `makepkg` and installed via `pacman`, with an entry appearing in the application menu.
 
-**Architecture:** Усі шляхи, що зараз обчислюються відносно `SCRIPT_DIR`, замінюються на фіксовані FHS-шляхи (`/usr/bin`, `/usr/lib/onvif-ptz-viewer/`) плюс XDG-конфіг користувача (`~/.config/onvif-ptz-viewer/`). Захардкоджені параметри камери виносяться в користувацький settings-файл. Додається `PKGBUILD`, `.desktop`-файл, `LICENSE`; `install.sh`/`Install.desktop` видаляються; ініціалізується локальний git-репозиторій.
+**Architecture:** All paths that are currently computed relative to `SCRIPT_DIR` are replaced with fixed FHS paths (`/usr/bin`, `/usr/lib/onvif-ptz-viewer/`) plus an XDG user config (`~/.config/onvif-ptz-viewer/`). Hardcoded camera parameters are moved out into a user settings file. A `PKGBUILD`, a `.desktop` file, and a `LICENSE` are added; `install.sh`/`Install.desktop` are removed; a local git repository is initialized.
 
 **Tech Stack:** bash, Python 3, Lua (mpv scripting), makepkg/pacman.
 
-**Спека:** `docs/superpowers/specs/2026-07-04-aur-package-design.md`
+**Spec:** `docs/superpowers/specs/2026-07-04-aur-package-design.md`
 
-**Примітка щодо обсягу:** публікація на публічний git-хостинг і подача заявки на AUR — поза обсягом цього плану (свідомо відкладено користувачем на пізніше).
+**Note on scope:** publishing to a public git host and submitting to the AUR are out of scope for this plan (deliberately deferred by the user for later).
 
 ---
 
-## Файлова структура
+## File Structure
 
-| Файл | Дія | Відповідальність |
+| File | Action | Responsibility |
 |---|---|---|
-| `camera-viewer.sh` | Modify | XDG `CONFIG_DIR` замість `SCRIPT_DIR`, захардкоджені шляхи до внутрішніх файлів, читання settings-файлу |
-| `ptz_move.sh` | Modify | Те саме + передача `VELOCITY` в `ptz_move.py` |
-| `ptz_move.py` | Modify | `VELOCITY` стає опційним CLI-аргументом замість константи |
-| `bind_keys.sh` | Modify | Захардкоджений шлях до Lua-скрипта, передача `CONFIG_DIR` через `--script-opts` |
-| `config/bind_keys.lua` | Modify | Читання `config_dir` через `mp.get_opt()` замість самостійного визначення своєї директорії |
-| `PKGBUILD` | Create | Опис збірки пакету `onvif-ptz-viewer-git` |
-| `onvif-ptz-viewer.desktop` | Create | Запис у меню програм |
-| `LICENSE` | Create | Текст ліцензії MIT |
-| `install.sh`, `Install.desktop` | Delete | Повністю замінені пакетом |
-| `README.md` | Modify | Інструкції встановлення через `makepkg`, новий шлях конфігурації |
-| `tests/test_generate_mpv_input_conf.sh` | Modify | Адаптація під `CONFIG_DIR`/`PTZ_SCRIPT` замість `SCRIPT_DIR` |
-| `tests/fake_onvif_server.py`, `tests/test_ptz_move.sh` | Create | Автотест передачі `VELOCITY` в HTTP-тіло ONVIF-запиту |
-| `tests/verify_bind_keys.sh` | Create | Смоук-тест `bind_keys.lua` через mpv IPC (та сама техніка, що виявила критичний баг у попередній фічі) |
+| `camera-viewer.sh` | Modify | XDG `CONFIG_DIR` instead of `SCRIPT_DIR`, hardcoded paths to internal files, reading the settings file |
+| `ptz_move.sh` | Modify | Same as above + passing `VELOCITY` to `ptz_move.py` |
+| `ptz_move.py` | Modify | `VELOCITY` becomes an optional CLI argument instead of a constant |
+| `bind_keys.sh` | Modify | Hardcoded path to the Lua script, passing `CONFIG_DIR` via `--script-opts` |
+| `config/bind_keys.lua` | Modify | Reading `config_dir` via `mp.get_opt()` instead of determining its own directory |
+| `PKGBUILD` | Create | Build description for the `onvif-ptz-viewer-git` package |
+| `onvif-ptz-viewer.desktop` | Create | Entry for the application menu |
+| `LICENSE` | Create | MIT license text |
+| `install.sh`, `Install.desktop` | Delete | Fully replaced by the package |
+| `README.md` | Modify | Installation instructions via `makepkg`, new config path |
+| `tests/test_generate_mpv_input_conf.sh` | Modify | Adapt to `CONFIG_DIR`/`PTZ_SCRIPT` instead of `SCRIPT_DIR` |
+| `tests/fake_onvif_server.py`, `tests/test_ptz_move.sh` | Create | Automated test for passing `VELOCITY` into the HTTP body of the ONVIF request |
+| `tests/verify_bind_keys.sh` | Create | Smoke test for `bind_keys.lua` via mpv IPC (the same technique that caught a critical bug in a previous feature) |
 
 ---
 
-### Task 1: `camera-viewer.sh` — XDG CONFIG_DIR замість SCRIPT_DIR
+### Task 1: `camera-viewer.sh` — XDG CONFIG_DIR instead of SCRIPT_DIR
 
 **Files:**
-- Modify: `camera-viewer.sh` (весь файл)
-- Test: `tests/test_generate_mpv_input_conf.sh` (весь файл)
+- Modify: `camera-viewer.sh` (entire file)
+- Test: `tests/test_generate_mpv_input_conf.sh` (entire file)
 
-- [ ] **Step 1: Оновити тести під нові змінні (мають провалитись)**
+- [ ] **Step 1: Update the tests for the new variables (they should fail)**
 
-Замінити повний вміст `tests/test_generate_mpv_input_conf.sh` на:
+Replace the full contents of `tests/test_generate_mpv_input_conf.sh` with:
 
 ```bash
 #!/usr/bin/env bash
-# Тести для camera-viewer.sh (без фізичної камери/mpv).
+# Tests for camera-viewer.sh (no physical camera/mpv required).
 set -u
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -195,20 +195,20 @@ fi
 echo "Усі тести пройдено"
 ```
 
-Ключова відмінність від попередньої версії: тести більше не роблять
-`mkdir -p "$tmpdir/config"` і не використовують вкладену `config/` теку —
-`CONFIG_DIR` тепер сам є кінцевою текою (як буде і в реальному
-`~/.config/onvif-ptz-viewer/`), без проміжної `config/` підтеки.
+The key difference from the previous version: the tests no longer do
+`mkdir -p "$tmpdir/config"` and no longer use a nested `config/` folder —
+`CONFIG_DIR` is now itself the final folder (just as it will be in the real
+`~/.config/onvif-ptz-viewer/`), with no intermediate `config/` subfolder.
 
-- [ ] **Step 2: Запустити тести, переконатись що провалюються**
+- [ ] **Step 2: Run the tests, confirm they fail**
 
 Run: `bash tests/test_generate_mpv_input_conf.sh`
-Expected: FAIL для всіх тестів, крім `test_source_does_not_run_main_logic` —
-поточна `camera-viewer.sh` ще не знає про змінні `CONFIG_DIR`/`PTZ_SCRIPT`
+Expected: FAIL for all tests except `test_source_does_not_run_main_logic` —
+the current `camera-viewer.sh` doesn't yet know about the `CONFIG_DIR`/`PTZ_SCRIPT` variables
 
-- [ ] **Step 3: Переписати camera-viewer.sh**
+- [ ] **Step 3: Rewrite camera-viewer.sh**
 
-Замінити повний вміст `camera-viewer.sh` на:
+Replace the full contents of `camera-viewer.sh` with:
 
 ```bash
 #!/usr/bin/env bash
@@ -351,35 +351,35 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 fi
 ```
 
-Ключові зміни від попередньої версії: `SCRIPT_DIR` (обчислювався з
-`BASH_SOURCE`) прибрано повністю; замість нього — `CONFIG_DIR` (XDG-шлях) для
-даних користувача і захардкоджені константи `PTZ_SCRIPT`/`WS_DISCOVER_SCRIPT`
-для внутрішніх файлів пакету; додано `SETTINGS_FILE` з `source` після
-встановлення дефолтів `RTSP_PORT`/`DEFAULT_IP`.
+Key changes from the previous version: `SCRIPT_DIR` (computed from
+`BASH_SOURCE`) is removed entirely; in its place is `CONFIG_DIR` (an XDG path)
+for user data, and hardcoded constants `PTZ_SCRIPT`/`WS_DISCOVER_SCRIPT`
+for the package's internal files; a `SETTINGS_FILE` is added, sourced after
+the `RTSP_PORT`/`DEFAULT_IP` defaults are set.
 
-- [ ] **Step 4: Запустити тести, переконатись що всі проходять**
+- [ ] **Step 4: Run the tests, confirm they all pass**
 
 Run: `bash tests/test_generate_mpv_input_conf.sh`
-Expected: усі 6 `PASS`, `Усі тести пройдено`
+Expected: all 6 `PASS`, `Усі тести пройдено`
 
-- [ ] **Step 5: Зберегти зміни**
+- [ ] **Step 5: Save the changes**
 
-Комітити буде Task 6 (перший комміт після ініціалізації git) — на цьому кроці
-просто переконатись, що файли збережені на диску.
+Committing will happen in Task 6 (the first commit after git init) — at this
+step just confirm the files are saved to disk.
 
 ---
 
-### Task 2: `ptz_move.sh` / `ptz_move.py` — VELOCITY як CLI-аргумент
+### Task 2: `ptz_move.sh` / `ptz_move.py` — VELOCITY as a CLI argument
 
 **Files:**
-- Modify: `ptz_move.sh` (весь файл)
-- Modify: `ptz_move.py` (константа `VELOCITY` та функція `main()`)
-- Test: `tests/fake_onvif_server.py` (новий)
-- Test: `tests/test_ptz_move.sh` (новий)
+- Modify: `ptz_move.sh` (entire file)
+- Modify: `ptz_move.py` (the `VELOCITY` constant and the `main()` function)
+- Test: `tests/fake_onvif_server.py` (new)
+- Test: `tests/test_ptz_move.sh` (new)
 
-- [ ] **Step 1: Написати тести, що проваляться**
+- [ ] **Step 1: Write failing tests**
 
-Створити `tests/fake_onvif_server.py`:
+Create `tests/fake_onvif_server.py`:
 
 ```python
 #!/usr/bin/env python3
@@ -408,7 +408,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 ```
 
-Створити `tests/test_ptz_move.sh`:
+Create `tests/test_ptz_move.sh`:
 
 ```bash
 #!/usr/bin/env bash
@@ -478,28 +478,28 @@ fi
 echo "Усі тести пройдено"
 ```
 
-- [ ] **Step 2: Запустити тести, переконатись що провалюються**
+- [ ] **Step 2: Run the tests, confirm they fail**
 
 Run: `bash tests/test_ptz_move.sh`
-Expected: FAIL для обох тестів — поточний `ptz_move.py` приймає лише 5
-аргументів (`usage: ... [duration_s]`, помилка `sys.exit(2)` при 6-му
-аргументі) і завжди використовує захардкоджений `VELOCITY = 0.7`
+Expected: FAIL for both tests — the current `ptz_move.py` only accepts 5
+arguments (`usage: ... [duration_s]`, `sys.exit(2)` error on a 6th
+argument) and always uses the hardcoded `VELOCITY = 0.7`
 
-- [ ] **Step 3: Оновити ptz_move.py**
+- [ ] **Step 3: Update ptz_move.py**
 
-У `ptz_move.py` замінити:
+In `ptz_move.py`, replace:
 
 ```python
 VELOCITY = 0.7
 ```
 
-на:
+with:
 
 ```python
 DEFAULT_VELOCITY = 0.7
 ```
 
-І замінити функцію `main()`:
+And replace the `main()` function:
 
 ```python
 def main():
@@ -522,7 +522,7 @@ def main():
         send(ip, port, stop_body)
 ```
 
-на:
+with:
 
 ```python
 def main():
@@ -546,9 +546,9 @@ def main():
         send(ip, port, stop_body)
 ```
 
-- [ ] **Step 4: Переписати ptz_move.sh**
+- [ ] **Step 4: Rewrite ptz_move.sh**
 
-Замінити повний вміст `ptz_move.sh` на:
+Replace the full contents of `ptz_move.sh` with:
 
 ```bash
 #!/usr/bin/env bash
@@ -573,27 +573,27 @@ ip="$(cat "$CONFIG_FILE" 2>/dev/null)"
 python3 "$PTZ_MOVE_PY" "$ip" "$ONVIF_PORT" "$PROFILE_TOKEN" "$1" "$STEP" "$VELOCITY" 2>/dev/null
 ```
 
-- [ ] **Step 5: Запустити тести, переконатись що всі проходять**
+- [ ] **Step 5: Run the tests, confirm they all pass**
 
 Run: `bash tests/test_ptz_move.sh`
-Expected: обидва `PASS`, `Усі тести пройдено`
+Expected: both `PASS`, `Усі тести пройдено`
 
-- [ ] **Step 6: Зберегти зміни**
+- [ ] **Step 6: Save the changes**
 
-Комітити буде Task 6 — переконатись, що файли збережені на диску.
+Committing will happen in Task 6 — confirm the files are saved to disk.
 
 ---
 
-### Task 3: `bind_keys.sh` / `config/bind_keys.lua` — CONFIG_DIR через script-opts
+### Task 3: `bind_keys.sh` / `config/bind_keys.lua` — CONFIG_DIR via script-opts
 
 **Files:**
-- Modify: `bind_keys.sh` (весь файл)
-- Modify: `config/bind_keys.lua` (лише перші рядки, що визначають шлях)
-- Test: `tests/verify_bind_keys.sh` (новий, смоук-тест через mpv IPC)
+- Modify: `bind_keys.sh` (entire file)
+- Modify: `config/bind_keys.lua` (only the first lines that define the path)
+- Test: `tests/verify_bind_keys.sh` (new, a smoke test via mpv IPC)
 
-- [ ] **Step 1: Переписати bind_keys.sh**
+- [ ] **Step 1: Rewrite bind_keys.sh**
 
-Замінити повний вміст `bind_keys.sh` на:
+Replace the full contents of `bind_keys.sh` with:
 
 ```bash
 #!/usr/bin/env bash
@@ -620,12 +620,12 @@ exec mpv --idle --force-window --title="Прив'язка клавіш PTZ" \
     --script="$LUA_SCRIPT"
 ```
 
-- [ ] **Step 2: Оновити config/bind_keys.lua**
+- [ ] **Step 2: Update config/bind_keys.lua**
 
-У `config/bind_keys.lua` замінити перші рядки (від `local utils =
-require("mp.utils")` до `local KEYBINDINGS_FILE = utils.join_path(SCRIPT_DIR,
-"keybindings.conf")` включно — це визначення `script_directory()` і двох
-змінних):
+In `config/bind_keys.lua`, replace the opening lines (from `local utils =
+require("mp.utils")` through `local KEYBINDINGS_FILE = utils.join_path(SCRIPT_DIR,
+"keybindings.conf")` inclusive — this is the definition of `script_directory()`
+and the two variables):
 
 ```lua
 local utils = require("mp.utils")
@@ -642,7 +642,7 @@ local SCRIPT_DIR = script_directory()
 local KEYBINDINGS_FILE = utils.join_path(SCRIPT_DIR, "keybindings.conf")
 ```
 
-на:
+with:
 
 ```lua
 local utils = require("mp.utils")
@@ -651,13 +651,13 @@ local CONFIG_DIR = mp.get_opt("bindkeys-config_dir") or ""
 local KEYBINDINGS_FILE = utils.join_path(CONFIG_DIR, "keybindings.conf")
 ```
 
-Решта файлу (стейт-машина: `read_current_bindings`, `write_bindings`,
-`handle_candidate`, `handle_skip`, `advance`, `finish`, перелік
-`CANDIDATE_KEYS`, реєстрація `mp.add_forced_key_binding`) лишається без змін.
+The rest of the file (the state machine: `read_current_bindings`, `write_bindings`,
+`handle_candidate`, `handle_skip`, `advance`, `finish`, the `CANDIDATE_KEYS`
+list, and the `mp.add_forced_key_binding` registration) stays unchanged.
 
-- [ ] **Step 3: Написати й запустити смоук-тест через mpv IPC**
+- [ ] **Step 3: Write and run a smoke test via mpv IPC**
 
-Створити `tests/verify_bind_keys.sh`:
+Create `tests/verify_bind_keys.sh`:
 
 ```bash
 #!/usr/bin/env bash
@@ -728,22 +728,22 @@ echo "Усі перевірки bind_keys.lua пройдено"
 
 Run: `bash tests/verify_bind_keys.sh`
 Expected: `PASS: bind_keys.lua коректно записав keybindings.conf через
---script-opts config_dir` і `Усі перевірки bind_keys.lua пройдено`. Якщо
-з'явиться `FAIL: Lua-помилка в лозі mpv` — значить `mp.get_opt("bindkeys-config_dir")`
-не знаходить те, що передає `bind_keys.sh`/тест через `--script-opts`, треба
-звірити назву опції (`bindkeys-config_dir`) в обох місцях.
+--script-opts config_dir` and `Усі перевірки bind_keys.lua пройдено`. If
+`FAIL: Lua-помилка в лозі mpv` appears — it means `mp.get_opt("bindkeys-config_dir")`
+isn't finding what `bind_keys.sh`/the test passes via `--script-opts`; check
+that the option name (`bindkeys-config_dir`) matches in both places.
 
-Якщо `mpv` виведе попередження на кшталт `Warning: ... Unknown property`
-або IPC-з'єднання не встановлюється (socket ще не готовий) — збільшити
-`sleep 1` перед першим `send` до `sleep 2`.
+If `mpv` prints a warning like `Warning: ... Unknown property`
+or the IPC connection fails to establish (socket not ready yet) — increase
+the `sleep 1` before the first `send` to `sleep 2`.
 
-- [ ] **Step 4: Зберегти зміни**
+- [ ] **Step 4: Save the changes**
 
-Комітити буде Task 6 — переконатись, що файли збережені на диску.
+Committing will happen in Task 6 — confirm the files are saved to disk.
 
 ---
 
-### Task 4: PKGBUILD, .desktop, LICENSE; видалення install.sh/Install.desktop
+### Task 4: PKGBUILD, .desktop, LICENSE; remove install.sh/Install.desktop
 
 **Files:**
 - Create: `PKGBUILD`
@@ -752,9 +752,9 @@ Expected: `PASS: bind_keys.lua коректно записав keybindings.conf 
 - Delete: `install.sh`
 - Delete: `Install.desktop`
 
-- [ ] **Step 1: Створити LICENSE**
+- [ ] **Step 1: Create LICENSE**
 
-Створити `LICENSE`:
+Create `LICENSE`:
 
 ```
 MIT License
@@ -780,9 +780,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-- [ ] **Step 2: Створити onvif-ptz-viewer.desktop**
+- [ ] **Step 2: Create onvif-ptz-viewer.desktop**
 
-Створити `onvif-ptz-viewer.desktop`:
+Create `onvif-ptz-viewer.desktop`:
 
 ```ini
 [Desktop Entry]
@@ -795,9 +795,9 @@ Terminal=false
 Categories=AudioVideo;Video;
 ```
 
-- [ ] **Step 3: Створити PKGBUILD**
+- [ ] **Step 3: Create PKGBUILD**
 
-Створити `PKGBUILD`:
+Create `PKGBUILD`:
 
 ```bash
 pkgname=onvif-ptz-viewer-git
@@ -835,39 +835,40 @@ package() {
 }
 ```
 
-Примітка: `pkgver=r1.0000000` — стандартне тимчасове значення-заглушка для
-`-git`-пакетів; `makepkg` перезапише його реальним результатом функції
-`pkgver()` при першій збірці (Task 7). Це не пропущений плейсхолдер, а
-задокументована ідіома AUR VCS-пакетів. Поле `url` містить тимчасове
-посилання — воно замінюється реальним лише при публікації репозиторію
-(поза обсягом цього плану), на локальну збірку не впливає.
+Note: `pkgver=r1.0000000` is the standard placeholder value for
+`-git` packages; `makepkg` overwrites it with the real result of the
+`pkgver()` function on the first build (Task 7). This isn't an overlooked
+placeholder but a documented idiom for AUR VCS packages. The `url` field
+contains a temporary link — it gets replaced with the real one only when
+the repository is published (out of scope for this plan), and it has no
+effect on a local build.
 
-- [ ] **Step 4: Перевірити синтаксис PKGBUILD**
+- [ ] **Step 4: Check PKGBUILD syntax**
 
 Run: `bash -n PKGBUILD`
-Expected: без виводу (PKGBUILD — валідний bash-скрипт, `makepkg` джерелить
-його як такий)
+Expected: no output (PKGBUILD is a valid bash script; `makepkg` sources
+it as such)
 
-- [ ] **Step 5: Видалити install.sh і Install.desktop**
+- [ ] **Step 5: Delete install.sh and Install.desktop**
 
 Run: `rm install.sh Install.desktop`
 
-- [ ] **Step 6: Зберегти зміни**
+- [ ] **Step 6: Save the changes**
 
-Комітити буде Task 6 — переконатись, що файли збережені на диску, і що
-`install.sh`/`Install.desktop` дійсно відсутні (`ls install.sh Install.desktop`
-має повернути "No such file or directory").
+Committing will happen in Task 6 — confirm the files are saved to disk, and that
+`install.sh`/`Install.desktop` are indeed gone (`ls install.sh Install.desktop`
+should return "No such file or directory").
 
 ---
 
-### Task 5: Оновити README.md
+### Task 5: Update README.md
 
 **Files:**
-- Modify: `README.md` (повна заміна вмісту)
+- Modify: `README.md` (full content replacement)
 
-- [ ] **Step 1: Замінити README.md**
+- [ ] **Step 1: Replace README.md**
 
-Замінити повний вміст `README.md` на:
+Replace the full contents of `README.md` with:
 
 ```markdown
 # camera-viewer
@@ -966,20 +967,20 @@ camera-viewer-bind-keys
 - `RelativeMove` (ONVIF) камера ігнорує (приймає команду, але не рухається) — тому PTZ реалізований через `ContinuousMove` + `Stop` з фіксованою тривалістю.
 ```
 
-- [ ] **Step 2: Зберегти зміни**
+- [ ] **Step 2: Save the changes**
 
-Комітити буде Task 6 — переконатись, що файл збережений на диску.
+Committing will happen in Task 6 — confirm the file is saved to disk.
 
 ---
 
-### Task 6: Ініціалізація git-репозиторію
+### Task 6: Initialize the git repository
 
 **Files:**
 - Create: `.gitignore`
 
-- [ ] **Step 1: Створити .gitignore**
+- [ ] **Step 1: Create .gitignore**
 
-Створити `.gitignore`:
+Create `.gitignore`:
 
 ```
 .claude/
@@ -988,11 +989,11 @@ pkg/
 src/
 ```
 
-(`.claude/` — локальний стан інструменту, не частина проєкту;
-`*.pkg.tar.zst`, `pkg/`, `src/` — артефакти `makepkg`, які Task 7
-генеруватиме в окремій теці збірки, але про всяк випадок ігноруються й тут).
+(`.claude/` — local tool state, not part of the project;
+`*.pkg.tar.zst`, `pkg/`, `src/` — `makepkg` artifacts, which Task 7
+will generate in a separate build folder, but are ignored here too just in case).
 
-- [ ] **Step 2: Ініціалізувати репозиторій і зробити перший комміт**
+- [ ] **Step 2: Initialize the repository and make the first commit**
 
 Run:
 ```bash
@@ -1001,41 +1002,41 @@ git add -A
 git commit -m "Initial commit: ONVIF/RTSP camera viewer with PTZ control"
 ```
 
-- [ ] **Step 3: Перевірити результат**
+- [ ] **Step 3: Verify the result**
 
-Run: `git log --oneline` — очікується один комміт з повідомленням вище
-Run: `git status` — очікується `nothing to commit, working tree clean`
-Run: `git ls-files | grep -c .claude` — очікується `0` (тека `.claude/` не
-потрапила в репозиторій)
+Run: `git log --oneline` — expect a single commit with the message above
+Run: `git status` — expect `nothing to commit, working tree clean`
+Run: `git ls-files | grep -c .claude` — expect `0` (the `.claude/` folder did not
+end up in the repository)
 
 ---
 
-### Task 7: Локальна збірка й перевірка пакету (без встановлення)
+### Task 7: Local package build and inspection (without installing)
 
-**Files:** немає (лише збірка й інспекція, окрема тимчасова тека)
+**Files:** none (only building and inspection, in a separate temporary folder)
 
-- [ ] **Step 1: Перевірити наявність інструментів збірки**
+- [ ] **Step 1: Verify build tools are available**
 
 Run: `command -v makepkg namcap`
-Expected: обидва шляхи знайдені. **Якщо чогось немає — зупинитись і
-повідомити користувачу**, що потрібно встановити (`sudo pacman -S --needed
-base-devel namcap`), а не встановлювати самостійно без підтвердження
-(встановлення системних пакетів — дія, яку варто виконати свідомо, не
-автоматично в фоні цього кроку).
+Expected: both paths found. **If something is missing — stop and
+inform the user** that it needs to be installed (`sudo pacman -S --needed
+base-devel namcap`), rather than installing it yourself without confirmation
+(installing system packages is an action that should be taken deliberately,
+not automatically in the background of this step).
 
-- [ ] **Step 2: Namcap на PKGBUILD**
+- [ ] **Step 2: Run namcap on PKGBUILD**
 
 Run:
 ```bash
 cd /home/m1ddler/Проекти/camera-viewer
 namcap PKGBUILD
 ```
-Expected: попередження, якщо є, мають стосуватись лише некритичних речей
-(наприклад, відсутність `arch`-специфічних нюансів для `arch=('any')` —
-очікувано для скриптового пакету). Якщо `namcap` повідомляє про відсутню
-залежність чи биту структуру `package()` — виправити перед переходом далі.
+Expected: any warnings should concern only non-critical matters
+(e.g., the absence of `arch`-specific nuances for `arch=('any')` —
+expected for a script-based package). If `namcap` reports a missing
+dependency or a broken `package()` structure — fix it before moving on.
 
-- [ ] **Step 3: Зібрати пакет у чистій тимчасовій теці**
+- [ ] **Step 3: Build the package in a clean temporary folder**
 
 Run:
 ```bash
@@ -1044,21 +1045,21 @@ cp /home/m1ddler/Проекти/camera-viewer/PKGBUILD /tmp/onvif-ptz-viewer-bui
 cd /tmp/onvif-ptz-viewer-build
 makepkg -f
 ```
-Expected: збірка завершується повідомленням `==> Finished making:
-onvif-ptz-viewer-git ...` і файлом `onvif-ptz-viewer-git-*.pkg.tar.zst` у
-цій теці. Якщо `makepkg` падає на кроці клонування git (`source=()`) —
-перевірити, що `/home/m1ddler/Проекти/camera-viewer` дійсно git-репозиторій
-з коммітом (Task 6 має бути виконаний першим).
+Expected: the build finishes with the message `==> Finished making:
+onvif-ptz-viewer-git ...` and a file `onvif-ptz-viewer-git-*.pkg.tar.zst` in
+this folder. If `makepkg` fails during the git clone step (`source=()`) —
+check that `/home/m1ddler/Проекти/camera-viewer` is indeed a git repository
+with a commit (Task 6 must be completed first).
 
-- [ ] **Step 4: Namcap на зібраному пакеті**
+- [ ] **Step 4: Run namcap on the built package**
 
-Run: `namcap onvif-ptz-viewer-git-*.pkg.tar.zst` (з тієї ж теки)
-Expected: без критичних попереджень (permissions, missing deps)
+Run: `namcap onvif-ptz-viewer-git-*.pkg.tar.zst` (from the same folder)
+Expected: no critical warnings (permissions, missing deps)
 
-- [ ] **Step 5: Перевірити розкладку файлів пакету**
+- [ ] **Step 5: Verify the package's file layout**
 
 Run: `pacman -Qlp onvif-ptz-viewer-git-*.pkg.tar.zst`
-Expected: список включає рівно ці шляхи (порядок може відрізнятись):
+Expected: the list includes exactly these paths (order may differ):
 ```
 /usr/bin/
 /usr/bin/camera-viewer
@@ -1073,43 +1074,45 @@ Expected: список включає рівно ці шляхи (порядок
 /usr/share/licenses/onvif-ptz-viewer-git/
 /usr/share/licenses/onvif-ptz-viewer-git/LICENSE
 ```
-Якщо чогось бракує чи є зайве — звірити з `package()` у `PKGBUILD` (Task 4).
+If anything is missing or extra — cross-check against `package()` in
+`PKGBUILD` (Task 4).
 
-- [ ] **Step 6: Прибрати тимчасову теку збірки**
+- [ ] **Step 6: Remove the temporary build folder**
 
 Run: `rm -rf /tmp/onvif-ptz-viewer-build`
 
-(Не видаляти сам пакет `.pkg.tar.zst`, якщо користувач захоче встановити
-його вручну на Task 8 — можна перебудувати командою вище повторно, вона
-дешева й детермінована.)
+(Do not delete the `.pkg.tar.zst` package itself, in case the user wants
+to install it manually in Task 8 — it can be rebuilt with the command above
+again; it's cheap and deterministic.)
 
 ---
 
-### Task 8: Ручна фінальна перевірка (для користувача)
+### Task 8: Manual final verification (for the user)
 
-Вимагає `sudo` (встановлення пакету) і реальної камери в мережі — не
-автоматизується.
+Requires `sudo` (to install the package) and a real camera on the network — not
+automated.
 
-- [ ] **Step 1: Встановити пакет**
+- [ ] **Step 1: Install the package**
 
 Run: `sudo pacman -U /tmp/onvif-ptz-viewer-build/onvif-ptz-viewer-git-*.pkg.tar.zst`
-(якщо тека з Task 7 вже прибрана — перебудувати: `mkdir -p
+(if the folder from Task 7 has already been removed — rebuild it: `mkdir -p
 /tmp/onvif-ptz-viewer-build && cp PKGBUILD /tmp/onvif-ptz-viewer-build/ && cd
-/tmp/onvif-ptz-viewer-build && makepkg -f`, потім `sudo pacman -U
+/tmp/onvif-ptz-viewer-build && makepkg -f`, then `sudo pacman -U
 onvif-ptz-viewer-git-*.pkg.tar.zst`)
 
-- [ ] **Step 2: Перевірити появу в меню програм**
+- [ ] **Step 2: Verify it appears in the application menu**
 
-Відкрити меню програм робочого столу, знайти "Камера", переконатись що
-з'являється з іконкою, спробувати закріпити на панелі завдань.
+Open the desktop's application menu, find "Камера", confirm it
+appears with an icon, and try pinning it to the taskbar.
 
-- [ ] **Step 3: (за потреби) Створити `~/.config/onvif-ptz-viewer/config`**
+- [ ] **Step 3: (if needed) Create `~/.config/onvif-ptz-viewer/config`**
 
-Якщо камера відрізняється від дефолтної (`192.168.10.3:554`,
-`ONVIF_PORT=8899`, `PROFILE_000`) — створити файл за прикладом з README.
+If the camera differs from the default (`192.168.10.3:554`,
+`ONVIF_PORT=8899`, `PROFILE_000`) — create the file following the README example.
 
-- [ ] **Step 4: Перевірити роботу**
+- [ ] **Step 4: Verify it works**
 
-Запустити "Камера" з меню (або `camera-viewer` з терміналу), переконатись у
-підключенні до реальної камери. Запустити `camera-viewer-bind-keys`,
-перевірити прив'язку клавіш і рух PTZ.
+Launch "Камера" from the menu (or `camera-viewer` from the terminal), confirm
+it connects to the real camera. Run `camera-viewer-bind-keys`,
+verify key binding and PTZ movement.
+</content>

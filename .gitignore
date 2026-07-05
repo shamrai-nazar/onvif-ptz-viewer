@@ -2,3 +2,4 @@
 *.pkg.tar.zst
 pkg/
 src/
+onvif-ptz-viewer-git/

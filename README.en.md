@@ -63,6 +63,7 @@ If your camera is different, create (or edit) the file
 `~/.config/onvif-ptz-viewer/config`:
 
 ```bash
+LANG_UI=uk
 RTSP_PORT=554
 DEFAULT_IP=192.168.10.3
 ONVIF_PORT=8899
@@ -76,7 +77,17 @@ rest are filled in automatically. `PROFILE_TOKEN` is discovered via ONVIF's
 `GetProfiles` — no tool in this package does that for you; use an external
 ONVIF client (e.g. ONVIF Device Manager) or a direct SOAP request to
 `/onvif/device_service`. `VELOCITY` is the pan/tilt speed, `STEP` is how long
-movement runs per click/scroll.
+movement runs per click/scroll. `LANG_UI` (`uk` or `en`) is the UI
+language — easier to change via the tray's `Settings` entry (below) than
+by hand-editing the file.
+
+## Settings via the tray
+
+The `Settings` entry in the tray icon's context menu opens a dialog for
+changing the UI language (Ukrainian/English), the camera IP, RTSP/ONVIF
+ports, and PTZ speed/step — without hand-editing the config file. The
+language switches immediately in the tray itself, with no restart needed;
+the IP/ports/speed take effect the next time `camera-viewer` runs.
 
 ## Changing PTZ key bindings
 

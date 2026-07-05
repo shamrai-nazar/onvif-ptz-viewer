@@ -257,9 +257,6 @@ def main():
 
     menu = QMenu()
 
-    settings_action = QAction()
-    menu.addAction(settings_action)
-
     view_action = QAction()
     view_action.triggered.connect(lambda: subprocess.Popen(["camera-viewer"]))
     menu.addAction(view_action)
@@ -267,6 +264,9 @@ def main():
     bind_action = QAction()
     bind_action.triggered.connect(lambda: subprocess.Popen(["camera-viewer-bind-keys"]))
     menu.addAction(bind_action)
+
+    settings_action = QAction()
+    menu.addAction(settings_action)
 
     menu.addSeparator()
     quit_action = QAction()

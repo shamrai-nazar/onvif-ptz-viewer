@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
@@ -208,28 +208,40 @@ class SettingsDialog(QDialog):
         }
 
 
+BADGE_ICON_SIZES = (16, 22, 32, 48, 64, 128, 256)
+
+
 def badge_icon(icon, color):
-    size = 64
-    pixmap = icon.pixmap(size, size)
-    badged = QPixmap(pixmap.size())
-    badged.fill(0)
+    # The system tray (StatusNotifierItem over D-Bus) requests a size Qt
+    # picks at export time (commonly 128px), unrelated to the screen's
+    # actual scale factor. A QIcon built from a single fixed-size pixmap
+    # cannot be scaled up on demand, so a mismatched request gets padded
+    # into a bigger, non-transparent canvas instead - a small icon on a
+    # black square. Rendering at every standard size avoids that.
+    result = QIcon()
+    for size in BADGE_ICON_SIZES:
+        pixmap = icon.pixmap(size, size)
+        badged = QPixmap(size, size)
+        badged.fill(Qt.GlobalColor.transparent)
 
-    painter = QPainter(badged)
-    painter.drawPixmap(0, 0, pixmap)
+        painter = QPainter(badged)
+        painter.drawPixmap(0, 0, pixmap)
 
-    badge_diameter = size * 0.42
-    badge_rect_x = size - badge_diameter
-    badge_rect_y = size - badge_diameter
+        badge_diameter = size * 0.42
+        badge_rect_x = size - badge_diameter
+        badge_rect_y = size - badge_diameter
 
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(QColor("white"), 2))
-    painter.setBrush(QBrush(QColor(color)))
-    painter.drawEllipse(
-        int(badge_rect_x), int(badge_rect_y), int(badge_diameter), int(badge_diameter)
-    )
-    painter.end()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("white"), max(1, round(size / 32))))
+        painter.setBrush(QBrush(QColor(color)))
+        painter.drawEllipse(
+            int(badge_rect_x), int(badge_rect_y), int(badge_diameter), int(badge_diameter)
+        )
+        painter.end()
 
-    return QIcon(badged)
+        result.addPixmap(badged)
+
+    return result
 
 
 def check_status():

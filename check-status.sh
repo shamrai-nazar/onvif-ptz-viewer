@@ -12,6 +12,13 @@ ip=""
 
 if check_port "$ip"; then
     echo "online"
+    exit 0
+fi
+
+new_ip="$(autodiscover_camera)"
+if [ -n "$new_ip" ] && check_port "$new_ip"; then
+    echo "$new_ip" > "$CONFIG_FILE"
+    echo "online"
 else
     echo "offline"
 fi

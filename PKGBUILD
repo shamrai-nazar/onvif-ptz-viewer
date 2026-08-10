@@ -1,5 +1,5 @@
 pkgname=onvif-ptz-viewer-git
-pkgver=r1.0000000
+pkgver=r20.44217e3
 pkgrel=1
 pkgdesc="Перегляд ONVIF/RTSP-камери з автопошуком і PTZ-керуванням через mpv"
 arch=('any')
